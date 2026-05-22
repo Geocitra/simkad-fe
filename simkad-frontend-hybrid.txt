@@ -1,0 +1,2575 @@
+=== STRUKTUR & ISI KODE (HYBRID MODE) ===
+
+
+--- FILE: src\app\layout.tsx ---
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import "./globals.css";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: "SIMKAD - Sistem Informasi Manajemen Aset & Spasial",
+  description: "Sistem Informasi Manajemen Keuangan dan Aset Daerah dengan Geofencing Spasial Ketat dan Monetisasi Aset Daerah.",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+    >
+      <body className="min-h-full flex flex-col">{children}</body>
+    </html>
+  );
+}
+
+
+--- FILE: src\app\lib\mocks\simkadMocks.ts ---
+// src/app/lib/mocks/simkadMocks.ts
+
+export interface SimulatedUser {
+    id: number;
+    username: string;
+    email: string;
+    role: "OPD" | "BPKAD";
+    opd_id: number | null;
+    opd_name: string;
+}
+
+export interface MockDistrict {
+    id: number;
+    name: string;
+    boundary: {
+        type: "Polygon";
+        coordinates: number[][][];
+    };
+}
+
+export interface MockCategory {
+    id: number;
+    name: string;
+    geometry_type: "Point" | "Polygon" | "Geometry";
+    metadata_schema: {
+        properties: Record<string, { type: string; title: string }>;
+        required: string[];
+    };
+}
+
+// ==========================================
+// 1. DATA PENGGUNA SIMULASI
+// ==========================================
+export const SIMULATED_USERS: SimulatedUser[] = [
+    {
+        id: 1,
+        username: "user_disdik",
+        email: "disdik@mimika.go.id",
+        role: "OPD",
+        opd_id: 1,
+        opd_name: "Dinas Pendidikan",
+    },
+    {
+        id: 2,
+        username: "user_dinkes",
+        email: "dinkes@mimika.go.id",
+        role: "OPD",
+        opd_id: 2,
+        opd_name: "Dinas Kesehatan",
+    },
+    {
+        id: 3,
+        username: "user_dishub",
+        email: "dishub@mimika.go.id",
+        role: "OPD",
+        opd_id: 3,
+        opd_name: "Dinas Perhubungan",
+    },
+    {
+        id: 4,
+        username: "admin_bpkad",
+        email: "bpkad@mimika.go.id",
+        role: "BPKAD",
+        opd_id: null,
+        opd_name: "BPKAD Admin",
+    },
+];
+
+// ==========================================
+// 2. DATA MASTER DISTRIK (GEOFENCE REFERENCE)
+// ==========================================
+export const MOCK_DISTRICTS: MockDistrict[] = [
+    {
+        id: 1,
+        name: "Kecamatan Menteng",
+        boundary: {
+            type: "Polygon",
+            coordinates: [[
+                [106.820, -6.180],
+                [106.850, -6.180],
+                [106.850, -6.210],
+                [106.820, -6.210],
+                [106.820, -6.180]
+            ]]
+        }
+    },
+    {
+        id: 2,
+        name: "Kecamatan Tanah Abang",
+        boundary: {
+            type: "Polygon",
+            coordinates: [[
+                [106.785, -6.175],
+                [106.820, -6.175],
+                [106.820, -6.220],
+                [106.785, -6.220],
+                [106.785, -6.175]
+            ]]
+        }
+    },
+    {
+        id: 3,
+        name: "Kecamatan Gambir",
+        boundary: {
+            type: "Polygon",
+            coordinates: [[
+                [106.790, -6.150],
+                [106.835, -6.150],
+                [106.835, -6.175],
+                [106.790, -6.175],
+                [106.790, -6.150]
+            ]]
+        }
+    }
+];
+
+// ==========================================
+// 3. DATA MASTER KATEGORI (GEOMETRIC RULES)
+// ==========================================
+export const MOCK_CATEGORIES: MockCategory[] = [
+    {
+        id: 1,
+        name: "Tanah",
+        geometry_type: "Polygon",
+        metadata_schema: {
+            properties: {
+                luas_sertifikat_m2: { type: "number", title: "Luas Sertifikat (m²)" },
+                nomor_sertifikat: { type: "string", title: "Nomor Sertifikat Hak Pakai" }
+            },
+            required: ["luas_sertifikat_m2", "nomor_sertifikat"]
+        }
+    },
+    {
+        id: 2,
+        name: "Bangunan",
+        geometry_type: "Geometry",
+        metadata_schema: {
+            properties: {
+                luas_bangunan_m2: { type: "number", title: "Luas Bangunan (m²)" },
+                jumlah_lantai: { type: "number", title: "Jumlah Lantai" },
+                kondisi: { type: "string", title: "Kondisi Bangunan (Baik/Rusak)" }
+            },
+            required: ["luas_bangunan_m2", "kondisi"]
+        }
+    },
+    {
+        id: 3,
+        name: "Kendaraan Dinas",
+        geometry_type: "Point",
+        metadata_schema: {
+            properties: {
+                merk: { type: "string", title: "Merk Kendaraan" },
+                tahun_pembuatan: { type: "number", title: "Tahun Pembuatan" },
+                nomor_polisi: { type: "string", title: "Nomor Polisi" }
+            },
+            required: ["merk", "nomor_polisi"]
+        }
+    }
+];
+
+// ==========================================
+// 4. DATA RIWAYAT ASET DAERAH
+// ==========================================
+export const MOCK_FALLBACK_ASSETS: any[] = [
+    {
+        id: 1,
+        opd_id: 1,
+        opd_name: "Dinas Pendidikan",
+        category_id: 1,
+        category_name: "Tanah",
+        district_id: 1,
+        district_name: "Kecamatan Menteng",
+        name: "Lahan SDN Menteng 01",
+        description: "Aset tanah sekolah dasar negeri Menteng 01, terletak di pusat area perumahan.",
+        estimated_value: 12500000000,
+        status: "Aktif",
+        metadata_json: { luas_sertifikat_m2: 1500, nomor_sertifikat: "HP.09.08.07.123" },
+        geom: {
+            type: "Polygon",
+            coordinates: [[
+                [106.825, -6.185],
+                [106.835, -6.185],
+                [106.835, -6.195],
+                [106.825, -6.195],
+                [106.825, -6.185]
+            ]]
+        },
+        photos: [{ id: 1, url: "https://images.unsplash.com/photo-1590073844006-33379778ae09?auto=format&fit=crop&w=800&q=80", description: "SDN Menteng 01" }]
+    },
+    {
+        id: 2,
+        opd_id: 2,
+        opd_name: "Dinas Kesehatan",
+        category_id: 2,
+        category_name: "Bangunan",
+        district_id: 2,
+        district_name: "Kecamatan Tanah Abang",
+        name: "Puskesmas Kebon Kacang",
+        description: "Gedung operasional Puskesmas Kelurahan Kebon Kacang.",
+        estimated_value: 4500000000,
+        status: "Disewakan",
+        metadata_json: { luas_bangunan_m2: 450, jumlah_lantai: 2, kondisi: "Baik" },
+        geom: {
+            type: "Point",
+            coordinates: [106.805, -6.190]
+        },
+        photos: [{ id: 2, url: "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=800&q=80", description: "Puskesmas" }]
+    },
+    {
+        id: 3,
+        opd_id: 3,
+        opd_name: "Dinas Perhubungan",
+        category_id: 3,
+        category_name: "Kendaraan Dinas",
+        district_id: 3,
+        district_name: "Kecamatan Gambir",
+        name: "Mobil Patroli Dishub",
+        description: "Kendaraan operasional patroli jalan raya dinas perhubungan.",
+        estimated_value: 320000000,
+        status: "Aktif",
+        metadata_json: { merk: "Toyota Hilux", tahun_pembuatan: 2021, nomor_polisi: "B 1012 PQA" },
+        geom: {
+            type: "Point",
+            coordinates: [106.812, -6.162]
+        },
+        photos: [{ id: 3, url: "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=800&q=80", description: "Patroli" }]
+    }
+];
+
+// ==========================================
+// 5. DATA KONTRAK SEWA KOMERSIAL
+// ==========================================
+export const MOCK_FALLBACK_CONTRACTS: any[] = [
+    {
+        id: 1,
+        asset_id: 2,
+        asset_name: "Puskesmas Kebon Kacang",
+        opd_name: "Dinas Kesehatan",
+        party_name: "PT. Apotek Medika Bersama",
+        start_date: "2025-06-01",
+        end_date: "2026-06-10",
+        contract_value: 120000000,
+        status: "Aktif",
+        days_remaining: 19,
+        is_expiring_soon: true
+    },
+    {
+        id: 2,
+        asset_id: 1,
+        asset_name: "Lahan SDN Menteng 01",
+        opd_name: "Dinas Pendidikan",
+        party_name: "Koperasi Sekolah Sejahtera",
+        start_date: "2025-01-01",
+        end_date: "2027-12-31",
+        contract_value: 25000000,
+        status: "Aktif",
+        days_remaining: 588,
+        is_expiring_soon: false
+    }
+];
+
+--- FILE: src\app\page.tsx ---
+// src/app/page.tsx
+"use client";
+
+import { useEffect, useState, useMemo } from "react";
+import { useUserStore } from "@/stores/useUserStore";
+import { useMapModeStore } from "@/stores/useMapModeStore";
+import { useGeotaggingStore } from "@/stores/useGeotaggingStore";
+import { useAssetFormStore } from "@/stores/useAssetFormStore";
+
+// Import Komponen Hasil Pemecahan Modular (Fase 2)
+import MapWrapper from "@/components/map/MapWrapper";
+import OPDForm from "@/components/opd/OPDForm";
+import ControlTower from "@/components/admin/ControlTower";
+import { AssetDetailModal } from "@/components/Modal/AssetDetailModal";
+
+// Import Isolasi Mock Data Terpusat (Fase 1)
+import {
+  MOCK_DISTRICTS,
+  MOCK_CATEGORIES,
+  MOCK_FALLBACK_ASSETS,
+  MOCK_FALLBACK_CONTRACTS
+} from "@/app/lib/mocks/simkadMocks";
+
+import { User, Info, RefreshCw } from "lucide-react";
+
+export default function DashboardPage() {
+  // --- Zustand Session States ---
+  const { currentUser, simulatedUsers, setCurrentUser } = useUserStore();
+  const { mode, selectedDistrictId, setMode, setSelectedDistrictId, flyToDistrict } = useMapModeStore();
+  const { drawnGeometry, isWithinBoundary, clear: clearGeotagging } = useGeotaggingStore();
+  const form = useAssetFormStore();
+
+  // --- API vs Demo Mode States ---
+  const [isDemoMode, setIsDemoMode] = useState<boolean>(true);
+  const [backendChecked, setBackendChecked] = useState<boolean>(false);
+
+  // --- Core Data Lists ---
+  const [districts, setDistricts] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [assets, setAssets] = useState<any[]>([]);
+  const [contracts, setContracts] = useState<any[]>([]);
+
+  // --- BPKAD Admin Filters & Search ---
+  const [searchTerm, setSearchTerm] = useState<string>("");
+  const [filterCategory, setFilterCategory] = useState<string>("");
+  const [filterOPD, setFilterOPD] = useState<string>("");
+  const [filterStatus, setFilterStatus] = useState<string>("");
+
+  // --- Detailed Modal View ---
+  const [selectedAsset, setSelectedAsset] = useState<any | null>(null);
+  const [isDetailOpen, setIsDetailOpen] = useState<boolean>(false);
+  const [detailLoading, setDetailLoading] = useState<boolean>(false);
+
+  // --- Form Notification ---
+  const [formError, setFormError] = useState<string | null>(null);
+  const [formSuccess, setFormSuccess] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  const API_BASE = "http://localhost:8000/api/v1";
+
+  // --- Load Data dari API / Fallback Mock ---
+  const loadData = async () => {
+    try {
+      const checkRes = await fetch(`${API_BASE}/districts`, { signal: AbortSignal.timeout(3000) });
+      if (checkRes.ok) {
+        setIsDemoMode(false);
+        const dists = await checkRes.json();
+        setDistricts(dists);
+
+        const catRes = await fetch(`${API_BASE}/assets/categories`);
+        setCategories(await catRes.json());
+
+        const assetRes = await fetch(`${API_BASE}/assets`);
+        setAssets(await assetRes.json());
+
+        const contractRes = await fetch(`${API_BASE}/contracts`);
+        setContracts(await contractRes.json());
+      } else {
+        throw new Error("Koneksi Backend Bermasalah");
+      }
+    } catch (err) {
+      console.warn("Backend offline, beralih ke Database Mock Lokal (Demo Mode).", err);
+      setIsDemoMode(true);
+
+      // Load data statis dari modul simkadMocks
+      setDistricts(MOCK_DISTRICTS);
+      setCategories(MOCK_CATEGORIES);
+      setAssets(MOCK_FALLBACK_ASSETS);
+      setContracts(MOCK_FALLBACK_CONTRACTS);
+    } finally {
+      setBackendChecked(true);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  // --- Handlers ---
+  const handleDistrictChange = (districtId: number) => {
+    setSelectedDistrictId(districtId);
+    setMode("geotagging");
+    clearGeotagging();
+    const d = districts.find(item => item.id === districtId);
+    if (d) {
+      flyToDistrict(d.boundary);
+    }
+  };
+
+  const handleCategoryChange = (categoryId: number) => {
+    form.setCategoryId(categoryId);
+    clearGeotagging();
+  };
+
+  // Submit Asset Form (UC1)
+  const handleSubmitAsset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    setFormSuccess(null);
+
+    if (!form.name) {
+      setFormError("Nama aset wajib diisi.");
+      return;
+    }
+    if (!form.categoryId) {
+      setFormError("Kategori aset wajib diisi.");
+      return;
+    }
+    if (!selectedDistrictId) {
+      setFormError("Distrik lokasi aset wajib diisi.");
+      return;
+    }
+    if (!drawnGeometry) {
+      setFormError("Gambar koordinat geometri aset pada peta wajib ditentukan.");
+      return;
+    }
+    if (!isWithinBoundary) {
+      setFormError("Transaksi diblokir! Gambar koordinat berada di luar batas distrik terpilih.");
+      return;
+    }
+
+    // Validasi Metadata Dinamis sesuai Skema Kategori
+    const categoryObj = categories.find(c => c.id === form.categoryId);
+    if (categoryObj && categoryObj.metadata_schema) {
+      const required = categoryObj.metadata_schema.required || [];
+      for (const field of required) {
+        if (!form.metadata[field] || form.metadata[field] === "") {
+          const title = categoryObj.metadata_schema.properties[field]?.title || field;
+          setFormError(`Atribut dinamis '${title}' wajib diisi.`);
+          return;
+        }
+      }
+    }
+
+    setIsSubmitting(true);
+    const payload = {
+      opd_id: currentUser.opd_id || 1,
+      category_id: form.categoryId,
+      district_id: selectedDistrictId,
+      name: form.name,
+      description: form.description || "",
+      estimated_value: form.estimatedValue ? Number(form.estimatedValue) : null,
+      status: form.status,
+      metadata_json: form.metadata,
+      geom: drawnGeometry,
+      photo_urls: form.photoUrls.length > 0 ? form.photoUrls : ["https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80"]
+    };
+
+    if (isDemoMode) {
+      // Simulasi penyimpanan di lokal sandbox (Demo Mode)
+      const newAsset = {
+        id: assets.length + 1,
+        opd_id: payload.opd_id,
+        opd_name: currentUser.opd_name,
+        category_id: payload.category_id,
+        category_name: categories.find(c => c.id === payload.category_id)?.name,
+        district_id: payload.district_id,
+        district_name: districts.find(d => d.id === payload.district_id)?.name,
+        name: payload.name,
+        description: payload.description,
+        estimated_value: payload.estimated_value,
+        status: payload.status,
+        metadata_json: payload.metadata_json,
+        geom: payload.geom,
+        photos: payload.photo_urls.map((url, i) => ({ id: i, url, description: "Foto aset" }))
+      };
+
+      const updatedAssets = [newAsset, ...assets];
+      setAssets(updatedAssets);
+      setFormSuccess("Aset berhasil disimpan ke database lokal (Demo Mode)!");
+      form.resetForm();
+      setSelectedDistrictId(null);
+      setMode("explorer");
+      clearGeotagging();
+      setIsSubmitting(false);
+    } else {
+      // Live API POST request ke Backend Python
+      try {
+        const res = await fetch(`${API_BASE}/assets`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          setFormSuccess("Aset berhasil disimpan ke PostgreSQL DB!");
+          form.resetForm();
+          setSelectedDistrictId(null);
+          setMode("explorer");
+          clearGeotagging();
+          const reloadRes = await fetch(`${API_BASE}/assets`);
+          setAssets(await reloadRes.json());
+        } else {
+          const errData = await res.json();
+          setFormError(errData.detail || "Gagal menyimpan aset ke server.");
+        }
+      } catch (err) {
+        setFormError("Koneksi server gagal.");
+      } finally {
+        setIsSubmitting(false);
+      }
+    }
+  };
+
+  // Open asset detail modal
+  const handleOpenDetail = async (assetId: number) => {
+    setDetailLoading(true);
+    setIsDetailOpen(true);
+
+    if (isDemoMode) {
+      const asset = assets.find(a => a.id === assetId);
+      if (asset) {
+        const relatedContracts = contracts.filter(c => c.asset_id === assetId);
+        setSelectedAsset({ ...asset, contracts: relatedContracts });
+      }
+      setDetailLoading(false);
+    } else {
+      try {
+        const res = await fetch(`${API_BASE}/assets/${assetId}`);
+        if (res.ok) {
+          setSelectedAsset(await res.json());
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setDetailLoading(false);
+      }
+    }
+  };
+
+  // Hard Delete Asset / Moderation (UC4)
+  const handleHardDeleteAsset = async (assetId: number) => {
+    if (!window.confirm("Apakah Anda yakin ingin menghapus aset ini secara permanen dari server? Tindakan ini tidak dapat dibatalkan (Hard-Delete).")) {
+      return;
+    }
+
+    if (isDemoMode) {
+      const updatedAssets = assets.filter(a => a.id !== assetId);
+      setAssets(updatedAssets);
+      const updatedContracts = contracts.filter(c => c.asset_id !== assetId);
+      setContracts(updatedContracts);
+      setIsDetailOpen(false);
+      setSelectedAsset(null);
+      alert("Aset berhasil dihapus dari database lokal (Demo Mode).");
+    } else {
+      try {
+        const res = await fetch(`${API_BASE}/assets/${assetId}`, { method: "DELETE" });
+        if (res.ok) {
+          setIsDetailOpen(false);
+          setSelectedAsset(null);
+          const reloadRes = await fetch(`${API_BASE}/assets`);
+          setAssets(await reloadRes.json());
+          const reloadContract = await fetch(`${API_BASE}/contracts`);
+          setContracts(await reloadContract.json());
+          alert("Aset berhasil didelete secara permanen dari PostgreSQL DB.");
+        } else {
+          alert("Gagal menghapus aset.");
+        }
+      } catch (err) {
+        alert("Gagal terhubung ke API.");
+      }
+    }
+  };
+
+  // Agregat Perhitungan Spasial & Komersial
+  const totalAssetsValue = assets.reduce((sum, item) => sum + (item.estimated_value || 0), 0);
+  const activeContractsCount = contracts.filter(c => c.status === "Aktif").length;
+  const expiringSoonCount = contracts.filter(c => c.is_expiring_soon).length;
+
+  // Filtered Assets untuk BPKAD Control Tower (UC3)
+  const filteredAssets = assets.filter(asset => {
+    const matchesSearch = searchTerm === "" ||
+      asset.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (asset.description && asset.description.toLowerCase().includes(searchTerm.toLowerCase()));
+
+    const matchesCategory = filterCategory === "" || asset.category_id.toString() === filterCategory;
+    const matchesOPD = filterOPD === "" || asset.opd_id.toString() === filterOPD;
+    const matchesStatus = filterStatus === "" || asset.status === filterStatus;
+
+    return matchesSearch && matchesCategory && matchesOPD && matchesStatus;
+  });
+
+  // Filtered Assets untuk riwayat internal OPD (UC2)
+  const myOPDAssets = assets.filter(asset => asset.opd_id === currentUser.opd_id);
+
+  return (
+    <div className="app-container bg-[#080a11] min-h-screen flex flex-col font-sans text-white overflow-hidden">
+
+      {/* 1. HEADER BANNER */}
+      <header className="bg-slate-950/40 border border-white/5 m-4 mb-2 px-6 py-4 rounded-2xl flex justify-between items-center z-50">
+        <div className="flex items-center gap-3">
+          <div className="bg-gradient-to-br from-indigo-500 to-purple-600 px-4 py-2 rounded-xl font-black text-lg tracking-wider shadow-lg shadow-indigo-500/20">
+            SIMKAD
+          </div>
+          <div>
+            <h1 className="text-sm md:text-base font-extrabold text-slate-100">SIMKAD Spatial Engine</h1>
+            <p className="text-[10px] md:text-xs text-slate-400">Pusat Kendali Inventarisasi & Monetisasi Aset</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4">
+          {backendChecked && (
+            <span className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider border flex items-center gap-1.5 ${isDemoMode
+                ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+              }`}>
+              <Info size={12} />
+              {isDemoMode ? "Mode Demo (Offline)" : "Koneksi Live DB Aktif"}
+            </span>
+          )}
+
+          {/* Simulasi Ganti Role Akun */}
+          <div className="flex items-center gap-2 bg-white/5 border border-white/5 px-3 py-1.5 rounded-xl">
+            <User size={14} className="text-indigo-400" />
+            <select
+              value={currentUser.id}
+              onChange={(e) => {
+                setCurrentUser(Number(e.target.value));
+                setMode("explorer");
+                clearGeotagging();
+              }}
+              className="bg-transparent text-xs font-bold text-slate-100 outline-none cursor-pointer"
+            >
+              {simulatedUsers.map(user => (
+                <option key={user.id} value={user.id} className="bg-[#0f172a] text-white">
+                  [{user.role}] {user.opd_name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </header>
+
+      {/* 2. MAIN GRID WORKSPACE */}
+      <main className="flex-1 flex flex-col lg:flex-row gap-4 p-4 pt-0 overflow-hidden h-[calc(100vh-100px)]">
+
+        {/* PANEL KIRI: DINAMIS FORM / KONTROL */}
+        <aside className="w-full lg:w-[480px] bg-slate-950/20 border border-white/5 p-6 rounded-2xl flex flex-col overflow-y-auto custom-scrollbar shrink-0">
+          {currentUser.role === "OPD" ? (
+            <OPDForm
+              districts={districts}
+              categories={categories}
+              selectedDistrictId={selectedDistrictId}
+              handleDistrictChange={handleDistrictChange}
+              handleCategoryChange={handleCategoryChange}
+              handleSubmitAsset={handleSubmitAsset}
+              isSubmitting={isSubmitting}
+              formError={formError}
+              formSuccess={formSuccess}
+            />
+          ) : (
+            <ControlTower
+              assets={assets}
+              contracts={contracts}
+              categories={categories}
+              filteredAssets={filteredAssets}
+              searchTerm={searchTerm}
+              setSearchTerm={setSearchTerm}
+              filterCategory={filterCategory}
+              setFilterCategory={setFilterCategory}
+              filterOPD={filterOPD}
+              setFilterOPD={setFilterOPD}
+              totalAssetsValue={totalAssetsValue}
+              activeContractsCount={activeContractsCount}
+              expiringSoonCount={expiringSoonCount}
+              handleOpenDetail={handleOpenDetail}
+            />
+          )}
+        </aside>
+
+        {/* PANEL KANAN: SPASIAL VISUAL CANVAS */}
+        <section className="flex-1 flex flex-col gap-4 overflow-hidden h-full">
+
+          {/* Layer Peta (Kunci Tinggi Mutlak via MapWrapper) */}
+          <div className="flex-1 relative rounded-2xl overflow-hidden border border-white/5">
+            <MapWrapper districts={districts} assets={assets} />
+
+            {/* Status Indikator Mode Peta */}
+            <div className="absolute top-6 right-6 z-50 bg-slate-950/80 border border-white/10 px-4 py-2 flex items-center gap-2.5 rounded-xl shadow-lg">
+              <div className={`w-2.5 h-2.5 rounded-full ${mode === 'geotagging' ? 'bg-rose-500 animate-pulse' : 'bg-indigo-500'
+                }`}></div>
+              <span className="text-xs font-black uppercase tracking-wider">
+                Peta: {mode === 'geotagging' ? "Digitasi Geofence" : "Explorasi Spasial"}
+              </span>
+            </div>
+          </div>
+
+        </section>
+      </main>
+
+      {/* 3. MODAL DETAIL PREVIEW */}
+      <AssetDetailModal
+        asset={selectedAsset}
+        isOpen={isDetailOpen}
+        onClose={() => { setIsDetailOpen(false); setSelectedAsset(null); }}
+      />
+    </div>
+  );
+}
+
+--- FILE: src\components\admin\ControlTower.tsx ---
+// src/components/admin/ControlTower.tsx
+"use client";
+
+import React from "react";
+import {
+    TrendingUp,
+    AlertTriangle,
+    Calendar,
+    DollarSign,
+    Filter,
+    Search,
+    Building,
+    ChevronRight,
+    Info
+} from "lucide-react";
+
+interface ControlTowerProps {
+    assets: any[];
+    contracts: any[];
+    categories: any[];
+    filteredAssets: any[];
+    searchTerm: string;
+    setSearchTerm: (val: string) => void;
+    filterCategory: string;
+    setFilterCategory: (val: string) => void;
+    filterOPD: string;
+    setFilterOPD: (val: string) => void;
+    totalAssetsValue: number;
+    activeContractsCount: number;
+    expiringSoonCount: number;
+    handleOpenDetail: (assetId: number) => void;
+}
+
+export default function ControlTower({
+    assets,
+    contracts,
+    categories,
+    filteredAssets,
+    searchTerm,
+    setSearchTerm,
+    filterCategory,
+    setFilterCategory,
+    filterOPD,
+    setFilterOPD,
+    totalAssetsValue,
+    activeContractsCount,
+    expiringSoonCount,
+    handleOpenDetail
+}: ControlTowerProps) {
+    return (
+        <div className="flex flex-col gap-6 text-white font-sans">
+
+            {/* 1. PORTAL HEADER */}
+            <div>
+                <div className="flex items-center gap-2 mb-1 text-teal-400">
+                    <TrendingUp size={18} strokeWidth={2.5} />
+                    <h2 className="text-lg font-extrabold text-slate-100 tracking-tight">Portal Admin BPKAD</h2>
+                </div>
+                <p className="text-xs font-medium text-slate-400">
+                    God-View Monitoring & Komersialisasi Aset Daerah Kabupaten
+                </p>
+            </div>
+
+            {/* 2. KPI SUMMARY CARDS */}
+            <div className="grid grid-cols-2 gap-4">
+                {/* KPI 1: Nilai Aset */}
+                <div className="bg-indigo-500/10 border border-indigo-500/20 p-5 rounded-2xl flex flex-col justify-center shadow-lg">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-indigo-400">
+                        Total Nilai Aset
+                    </p>
+                    <h4 className="text-xl font-black tracking-tight text-slate-100 mt-2">
+                        Rp {(totalAssetsValue / 1e9).toFixed(2)} M
+                    </h4>
+                    <p className="text-[10px] text-slate-400 font-medium mt-1">
+                        Tersebar di {assets.length} aset daerah
+                    </p>
+                </div>
+
+                {/* KPI 2: Kontrak Sewa */}
+                <div className={`p-5 rounded-2xl border flex flex-col justify-center shadow-lg transition-colors duration-300 ${expiringSoonCount > 0
+                        ? "bg-rose-500/10 border-rose-500/20"
+                        : "bg-emerald-500/10 border-emerald-500/20"
+                    }`}>
+                    <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                        Kontrak Sewa Aktif
+                    </p>
+                    <h4 className="text-xl font-black tracking-tight text-slate-100 mt-2">
+                        {activeContractsCount} Kontrak
+                    </h4>
+                    {expiringSoonCount > 0 ? (
+                        <span className="text-[10px] text-rose-400 font-bold flex items-center gap-1 mt-1 animate-pulse">
+                            <AlertTriangle size={12} /> {expiringSoonCount} Jatuh Tempo!
+                        </span>
+                    ) : (
+                        <p className="text-[10px] text-emerald-400 font-semibold mt-1">
+                            Pemanfaatan berjalan aman
+                        </p>
+                    )}
+                </div>
+            </div>
+
+            {/* 3. MONETIZATION ALERTS (UC5) */}
+            <div className="bg-slate-900/40 border border-white/5 p-5 rounded-2xl shadow-xl flex flex-col gap-4">
+                <div className="flex justify-between items-center border-b border-white/5 pb-3">
+                    <div className="flex items-center gap-2">
+                        <Calendar size={16} className="text-amber-400" />
+                        <h3 className="text-xs font-black uppercase tracking-widest text-slate-200">
+                            UC5: Monetization Alert Panel
+                        </h3>
+                    </div>
+                    {expiringSoonCount > 0 && (
+                        <span className="bg-rose-500/20 border border-rose-500/30 text-rose-400 text-[9px] font-black px-2.5 py-1 rounded-lg uppercase tracking-widest animate-pulse">
+                            CAUTION
+                        </span>
+                    )}
+                </div>
+
+                <div className="flex flex-col gap-3 max-h-60 overflow-y-auto pr-1 custom-scrollbar">
+                    {contracts.map(contract => (
+                        <div
+                            key={contract.id}
+                            className={`p-4 border rounded-xl flex flex-col gap-2.5 transition-all ${contract.is_expiring_soon
+                                    ? "border-rose-500/30 bg-rose-500/5"
+                                    : "border-white/5 bg-white/2"
+                                }`}
+                        >
+                            <div className="flex justify-between items-start gap-4">
+                                <div className="min-w-0">
+                                    <h4 className="text-xs font-bold text-slate-100 truncate">{contract.asset_name}</h4>
+                                    <p className="text-[10px] text-slate-400 font-semibold mt-0.5 truncate">Penyewa: {contract.party_name}</p>
+                                </div>
+                                <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-lg border shrink-0 ${contract.is_expiring_soon
+                                        ? "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                                        : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                                    }`}>
+                                    {contract.is_expiring_soon ? `${contract.days_remaining} Hari` : "Aktif"}
+                                </span>
+                            </div>
+
+                            <div className="flex justify-between items-center border-t border-white/5 pt-2.5 text-[10px] font-bold text-slate-400">
+                                <span className="flex items-center gap-0.5 text-indigo-400">
+                                    <DollarSign size={12} /> Rp {contract.contract_value.toLocaleString("id-ID")}
+                                </span>
+                                <span>
+                                    Selesai: {new Date(contract.end_date).toLocaleDateString("id-ID")}
+                                </span>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+
+            {/* 4. WEB FILTER PANEL */}
+            <div className="space-y-3">
+                <div className="flex items-center gap-1.5 ml-1">
+                    <Filter size={14} className="text-slate-400" />
+                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Fungsi Filter Cepat</span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                    <select
+                        value={filterCategory}
+                        onChange={(e) => setFilterCategory(e.target.value)}
+                        className="w-full bg-slate-950/80 border border-white/10 rounded-xl px-4 py-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#6366f1]/20 appearance-none cursor-pointer"
+                    >
+                        <option value="" className="bg-[#0f172a]">Semua Kategori</option>
+                        {categories.map(c => <option key={c.id} value={c.id} className="bg-[#0f172a]">{c.name}</option>)}
+                    </select>
+                    <select
+                        value={filterOPD}
+                        onChange={(e) => setFilterOPD(e.target.value)}
+                        className="w-full bg-slate-950/80 border border-white/10 rounded-xl px-4 py-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#6366f1]/20 appearance-none cursor-pointer"
+                    >
+                        <option value="" className="bg-[#0f172a]">Semua OPD</option>
+                        <option value="1" className="bg-[#0f172a]">Dinas Pendidikan</option>
+                        <option value="2" className="bg-[#0f172a]">Dinas Kesehatan</option>
+                        <option value="3" className="bg-[#0f172a]">Dinas Perhubungan</option>
+                    </select>
+                </div>
+            </div>
+
+        </div>
+    );
+}
+
+--- FILE: src\components\Form\DashboardForm.tsx ---
+import React, { useState } from 'react';
+import { useAssetFormStore } from '../../store/assetFormStore';
+import { useGeotaggingStore } from '../../store/useGeotaggingStore';
+import { AssetService } from '../../services/asset.service';
+
+/**
+ * GRASP: Controller for Asset Creation.
+ * Reads form state, validates against geotagging state, and orchestrates the service call.
+ */
+export const DashboardForm: React.FC = () => {
+  const formStore = useAssetFormStore();
+  const { isValid: isGeomValid, drawnGeometry } = useGeotaggingStore();
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isGeomValid) {
+      setErrorMsg("Geometri tidak valid. Harap gambar aset sepenuhnya di dalam batas Distrik yang dipilih.");
+      return;
+    }
+    if (!drawnGeometry) {
+      setErrorMsg("Harap gambar lokasi aset di peta.");
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg(null);
+
+    try {
+      await AssetService.createAsset({
+        name: formStore.name,
+        category_id: formStore.categoryId,
+        district_id: formStore.districtId,
+        description: formStore.description,
+        estimated_value: formStore.estimatedValue,
+        status: formStore.status,
+        metadata_json: formStore.metadataJson,
+        geom: drawnGeometry
+      }, formStore.photoFile || undefined);
+
+      // Reset on success
+      formStore.resetForm();
+      alert("Aset berhasil disimpan!");
+    } catch (err: any) {
+      setErrorMsg(err.response?.data?.error || "Terjadi kesalahan saat menyimpan aset.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="w-full h-full bg-white dark:bg-gray-900 p-6 shadow-xl flex flex-col gap-4 overflow-y-auto">
+      <h2 className="text-2xl font-bold text-gray-800 dark:text-white mb-4">Input Aset Baru</h2>
+
+      {errorMsg && (
+        <div className="p-3 bg-red-100 text-red-700 rounded-md border border-red-300">
+          {errorMsg}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Nama Aset</label>
+          <input
+            type="text"
+            required
+            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border"
+            value={formStore.name}
+            onChange={(e) => formStore.updateField('name', e.target.value)}
+          />
+        </div>
+
+        {/* Other fields: Category, District, Description, Estimated Value would go here */}
+
+        <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+          <h3 className="text-md font-semibold mb-2">Status Spasial (Turf.js)</h3>
+          {isGeomValid === null && <span className="text-gray-500">Belum ada geometri yang digambar.</span>}
+          {isGeomValid === true && <span className="text-green-600 font-bold flex items-center gap-2">✓ Valid: Aset berada di dalam distrik.</span>}
+          {isGeomValid === false && <span className="text-red-600 font-bold flex items-center gap-2">✗ Tidak Valid: Aset berada di luar batas distrik.</span>}
+        </div>
+
+        <button
+          type="submit"
+          disabled={loading || !isGeomValid}
+          className={`mt-4 w-full py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white 
+            ${(loading || !isGeomValid) ? 'bg-gray-400 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700'} 
+            focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors`}
+        >
+          {loading ? 'Menyimpan...' : 'Simpan Aset'}
+        </button>
+      </form>
+    </div>
+  );
+};
+
+
+--- FILE: src\components\map\Map.tsx ---
+// src/components/map/Map.tsx
+"use client";
+
+import React, { useEffect, useState, useMemo } from 'react';
+import { MapContainer, TileLayer, Marker, Popup, Polygon, GeoJSON, FeatureGroup, useMap } from 'react-leaflet';
+import { EditControl } from 'react-leaflet-draw';
+import L from 'leaflet';
+
+// Import CSS wajib Leaflet & Leaflet Draw
+import 'leaflet/dist/leaflet.css';
+import 'leaflet-draw/dist/leaflet.draw.css';
+
+// Import Stores & Mocks
+import { useMapModeStore } from '@/stores/useMapModeStore';
+import { useGeotaggingStore } from '@/stores/useGeotaggingStore';
+
+// Fix Icon default Leaflet
+const markerIcon = L.icon({
+    iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+    iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+    shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+    iconSize: [25, 41],
+    iconAnchor: [12, 41],
+    popupAnchor: [1, -34],
+    shadowSize: [41, 41]
+});
+
+// Pusat peta default: Jakarta (Menyesuaikan data koordinat mockup)
+const DEFAULT_CENTER: L.LatLngExpression = [-6.2088, 106.8456];
+
+interface MapProps {
+    districts: any[];
+    assets: any[];
+}
+
+// ============================================================================
+// HELPER INTERNAL: REGISTRASI INSTANCE PETA KE ZUSTAND
+// ============================================================================
+function MapInstanceManager() {
+    const map = useMap();
+    const setMapInstance = useMapModeStore(state => state.setMapInstance);
+
+    useEffect(() => {
+        setMapInstance(map);
+        return () => setMapInstance(null);
+    }, [map, setMapInstance]);
+
+    return null;
+}
+
+// ============================================================================
+// KOMPONEN UTAMA (Polymorphic Spatial Canvas)
+// ============================================================================
+export function Map({ districts, assets }: MapProps) {
+    const { mode, selectedDistrictId } = useMapModeStore();
+    const { setDrawnGeometry, clear: clearGeotagging } = useGeotaggingStore();
+
+    // 1. Cari batas GeoJSON distrik aktif saat mode geotagging diaktifkan
+    const activeDistrictBoundary = useMemo(() => {
+        if (mode !== 'geotagging' || !selectedDistrictId) return null;
+        const target = districts.find(d => d.id === selectedDistrictId);
+        return target ? target.boundary : null;
+    }, [mode, selectedDistrictId, districts]);
+
+    // 2. Helper Spasial: Parser koordinat GeoJSON [Lng, Lat] ke Leaflet [Lat, Lng]
+    const parseGeometry = (geom: any) => {
+        if (!geom) return null;
+        try {
+            if (geom.type === "Point") {
+                return [geom.coordinates[1], geom.coordinates[0]] as L.LatLngExpression;
+            } else if (geom.type === "Polygon") {
+                // Konversi seluruh ring poligon luar (outer ring)
+                return geom.coordinates[0].map((coord: number[]) => [coord[1], coord[0]]) as L.LatLngExpression[];
+            }
+        } catch (err) {
+            console.error("Gagal melakukan parsing geometri spasial:", err);
+        }
+        return null;
+    };
+
+    // 3. Handler saat User Selesai Menggambar (Digitizing) di Peta
+    const handleDrawCreated = (e: any) => {
+        const layer = e.layer;
+        const geojson = layer.toGeoJSON();
+
+        // Kirim koordinat gambar ke store geotagging untuk divalidasi dengan rumus Ray-Casting
+        setDrawnGeometry(geojson.geometry, activeDistrictBoundary);
+    };
+
+    // 4. Handler saat User menghapus gambar buatannya sendiri di peta
+    const handleDrawDeleted = () => {
+        clearGeotagging();
+    };
+
+    return (
+        <MapContainer
+            center={DEFAULT_CENTER}
+            zoom={11}
+            className="w-full h-full rounded-none outline-none relative z-0"
+            zoomControl={true}
+        >
+            <TileLayer
+                url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+                attribution='&copy; <a href="https://carto.com/">Carto</a>'
+            />
+
+            <MapInstanceManager />
+
+            {/* =====================================================================
+                MODE A: EXPLORER (Render Semua Titik & Poligon OPD secara Dinamis)
+                ====================================================================== */}
+            {mode === 'explorer' && assets.map((asset) => {
+                const parsedGeom = parseGeometry(asset.geom);
+                if (!parsedGeom) return null;
+
+                const isPoint = asset.geom.type === "Point";
+
+                return isPoint ? (
+                    <Marker key={asset.id} position={parsedGeom as L.LatLngExpression} icon={markerIcon}>
+                        <Popup className="font-sans">
+                            <div className="p-1">
+                                <span className="text-[9px] bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded font-bold uppercase tracking-wider mb-1 inline-block">
+                                    {asset.category_name}
+                                </span>
+                                <h4 className="text-xs font-bold text-slate-900 leading-tight">{asset.name}</h4>
+                                <p className="text-[10px] text-slate-500 mt-1">Dikelola: {asset.opd_name}</p>
+                            </div>
+                        </Popup>
+                    </Marker>
+                ) : (
+                    <Polygon
+                        key={asset.id}
+                        positions={parsedGeom as L.LatLngExpression[]}
+                        pathOptions={{
+                            color: '#6366f1',
+                            fillColor: '#6366f1',
+                            fillOpacity: 0.25,
+                            weight: 2
+                        }}
+                    >
+                        <Popup className="font-sans">
+                            <div className="p-1">
+                                <span className="text-[9px] bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded font-bold uppercase tracking-wider mb-1 inline-block">
+                                    {asset.category_name}
+                                </span>
+                                <h4 className="text-xs font-bold text-slate-900 leading-tight">{asset.name}</h4>
+                                <p className="text-[10px] text-slate-500 mt-1">Dikelola: {asset.opd_name}</p>
+                            </div>
+                        </Popup>
+                    </Polygon>
+                );
+            })}
+
+            {/* =====================================================================
+                MODE B: GEOTAGGING (Render Geofence District & Aktifkan Drawing Tools)
+                ====================================================================== */}
+            {mode === 'geotagging' && (
+                <>
+                    {/* Render Poligon Batas Distrik sebagai panduan Geofencing visual */}
+                    {activeDistrictBoundary && (
+                        <GeoJSON
+                            key={selectedDistrictId}
+                            data={activeDistrictBoundary}
+                            style={{
+                                color: '#f43f5e',
+                                weight: 2.5,
+                                dashArray: '4',
+                                fillOpacity: 0.08,
+                                fillColor: '#f43f5e'
+                            }}
+                        />
+                    )}
+
+                    {/* FeatureGroup pembungkus Leaflet Draw controls */}
+                    <FeatureGroup>
+                        <EditControl
+                            position="topleft"
+                            onCreated={handleDrawCreated}
+                            onDeleted={handleDrawDeleted}
+                            draw={{
+                                rectangle: false,
+                                circle: false,
+                                circlemarker: false,
+                                polyline: false,
+                                // Sesuai aturan: izinkan menggambar penanda titik (Point) atau wilayah tanah (Polygon)
+                                marker: { icon: markerIcon },
+                                polygon: {
+                                    allowIntersection: false,
+                                    drawError: { color: '#e11d48', message: 'Garis tidak boleh saling silang!' },
+                                    shapeOptions: { color: '#6366f1' }
+                                }
+                            }}
+                        />
+                    </FeatureGroup>
+                </>
+            )}
+        </MapContainer>
+    );
+}
+
+--- FILE: src\components\map\MapBehaviors.tsx ---
+import { useEffect } from 'react';
+import { useMap, TileLayer, GeoJSON } from 'react-leaflet';
+import { useMapModeStore } from '../../store/useMapModeStore';
+
+// Note: Ensure leaflet CSS is imported in global layout.
+import 'leaflet/dist/leaflet.css';
+
+/**
+ * Strategy components for Map Behaviors.
+ * GRASP: Polymorphism.
+ * MapCore delegates its behavior to these strategy components based on the current mode,
+ * completely avoiding deep if-else logic inside the core map renderer.
+ */
+
+export const ExplorerBehavior = () => {
+  // In Explorer mode, we might want to fetch and display all public assets.
+  // We can connect to useMapVisibilityStore to toggle layers here.
+  const map = useMap();
+
+  useEffect(() => {
+    // Zoom to city bounds logic could go here
+    map.setView([-6.2088, 106.8456], 11); // Default Jakarta
+  }, [map]);
+
+  return null; // Just behavior, no specific render other than standard layers if we had them
+};
+
+import { FeatureGroup } from 'react-leaflet';
+// We'd typically use react-leaflet-draw for actual drawing, but we'll mock the hook setup here
+// to show architectural cleanliness.
+import { useGeotaggingStore } from '../../store/useGeotaggingStore';
+
+export const GeotaggingBehavior = () => {
+  const map = useMap();
+  const { targetDistrictBoundary, setDrawnGeometry } = useGeotaggingStore();
+
+  useEffect(() => {
+    // When entering geotagging, we want to enable drawing tools
+    // Setup L.Draw controls here...
+
+    // Mock drawn event
+    const handleDrawCreated = (e: any) => {
+      // e.layer.toGeoJSON()
+      setDrawnGeometry(e.layer.toGeoJSON());
+    };
+
+    map.on('draw:created', handleDrawCreated);
+    return () => {
+      map.off('draw:created', handleDrawCreated);
+    };
+  }, [map, setDrawnGeometry]);
+
+  return (
+    <>
+      {/* Show the geofence boundary visually so the user knows where to draw */}
+      {targetDistrictBoundary && (
+        <GeoJSON
+          data={targetDistrictBoundary}
+          style={{ color: 'red', weight: 2, fillOpacity: 0.1 }}
+        />
+      )}
+      <FeatureGroup>
+        {/* Drawing layers would attach here */}
+      </FeatureGroup>
+    </>
+  );
+};
+
+export const MapBehaviors = {
+  explorer: ExplorerBehavior,
+  geotagging: GeotaggingBehavior
+};
+
+
+--- FILE: src\components\map\MapCore.tsx ---
+import React from 'react';
+import { MapContainer, TileLayer } from 'react-leaflet';
+import { useMapModeStore } from '../../store/useMapModeStore';
+import { MapBehaviors } from './MapBehaviors';
+
+/**
+ * GRASP: Protected Variations & Low Coupling.
+ * MapCore does not know HOW to handle drawing or HOW to handle exploring.
+ * It only knows how to mount the MapContainer and inject the correct polymorphic behavior based on the store.
+ */
+export const MapCore: React.FC = () => {
+  const mode = useMapModeStore(state => state.mode);
+
+  // Dynamic resolution of behavior (Polymorphism)
+  const ActiveBehavior = MapBehaviors[mode];
+
+  return (
+    <MapContainer
+      center={[-6.2088, 106.8456]}
+      zoom={11}
+      className="w-full h-full rounded-xl shadow-inner z-0 relative"
+      zoomControl={false}
+    >
+      <TileLayer
+        url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+        attribution='&copy; <a href="https://carto.com/">Carto</a>'
+      />
+
+      {/* Injecting the behavior dynamically */}
+      <ActiveBehavior />
+
+    </MapContainer>
+  );
+};
+
+
+--- FILE: src\components\map\MapPicker.tsx ---
+import React from 'react';
+import { MapCore } from './MapCore';
+import { useMapModeStore } from '../../store/useMapModeStore';
+
+/**
+ * GRASP: High Cohesion.
+ * MapPicker wraps MapCore and provides the UI overlays (buttons to toggle mode)
+ * while keeping MapCore strictly about rendering the Leaflet Map.
+ */
+export const MapPicker: React.FC = () => {
+  const { mode, setMode } = useMapModeStore();
+
+  return (
+    <div className="relative w-full h-full rounded-xl overflow-hidden shadow-2xl ring-1 ring-black ring-opacity-5">
+
+      {/* Overlay UI for Mode Switching */}
+      <div className="absolute top-4 right-4 z-[400] bg-white dark:bg-gray-800 p-1 rounded-lg shadow-lg flex gap-1 border border-gray-200 dark:border-gray-700">
+        <button
+          onClick={() => setMode('explorer')}
+          className={`px-4 py-2 rounded-md text-sm font-medium transition-all
+            ${mode === 'explorer'
+              ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-200'
+              : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700'}`}
+        >
+          🔍 Explorer Mode
+        </button>
+        <button
+          onClick={() => setMode('geotagging')}
+          className={`px-4 py-2 rounded-md text-sm font-medium transition-all
+            ${mode === 'geotagging'
+              ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-200'
+              : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700'}`}
+        >
+          📍 Geotagging Mode
+        </button>
+      </div>
+
+      {/* Dynamic Instruction Overlay */}
+      {mode === 'geotagging' && (
+        <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 z-[400] bg-black bg-opacity-70 backdrop-blur-md text-white px-6 py-3 rounded-full text-sm font-medium shadow-xl animate-in slide-in-from-bottom-5">
+          Gunakan alat gambar di peta untuk mendefinisikan lokasi aset.
+        </div>
+      )}
+
+      {/* The Core Polymorphic Map */}
+      <MapCore />
+    </div>
+  );
+};
+
+
+--- FILE: src\components\map\MapWrapper.tsx ---
+// src/components/map/MapWrapper.tsx
+"use client";
+
+import React from "react";
+import dynamic from "next/dynamic";
+
+interface MapWrapperProps {
+  districts: any[];
+  assets: any[];
+}
+
+// [REFACTOR] Memuat komponen Map secara dinamis hanya di sisi Client (ssr: false)
+const DynamicMap = dynamic(
+  () => import("./Map").then((mod) => mod.Map),
+  {
+    ssr: false, // Bypass Server-Side Rendering
+    loading: () => (
+      <div className="w-full h-full flex flex-col items-center justify-center bg-slate-900 text-slate-400">
+        <div className="text-center">
+          {/* Electric Cyan Neon Spinner */}
+          <div className="w-12 h-12 border-4 border-teal-500 border-t-transparent rounded-full animate-spin mx-auto mb-6 shadow-[0_0_15px_rgba(20,184,166,0.4)]"></div>
+          <p className="text-xs font-black uppercase tracking-[0.3em] animate-pulse">
+            Inisialisasi Mesin Spasial...
+          </p>
+          <p className="text-[10px] text-white/40 mt-2 font-medium">
+            Menyiapkan kanvas geospasial SIMKAD
+          </p>
+        </div>
+      </div>
+    )
+  }
+);
+
+export default function MapWrapper(props: MapWrapperProps) {
+  return (
+    /* 
+       [FIX] Kunci Tinggi Kontainer Secara Mutlak!
+       Menggunakan tinggi h-full relasional dan min-h-150 (600px) 
+       untuk menjamin Leaflet selalu mendapatkan pixel rendering yang valid 
+       dan tidak menciut menjadi 0px.
+    */
+    <div className="w-full h-full min-h-[500px] lg:min-h-150 relative z-0 overflow-hidden">
+      <DynamicMap {...props} />
+
+      {/* Vignette Shadow Overlay untuk kontras visual peta yang elegan */}
+      <div className="absolute inset-0 pointer-events-none shadow-[inset_0_0_100px_rgba(9,11,17,0.8)] z-10" />
+    </div>
+  );
+}
+
+--- FILE: src\components\Modal\AssetDetailModal.tsx ---
+import React from 'react';
+import { Asset } from '../../services/asset.service';
+
+interface Props {
+  asset: Asset | null;
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+/**
+ * GRASP: Pure Fabrication.
+ * A purely visual component to display Asset details dynamically.
+ */
+export const AssetDetailModal: React.FC<Props> = ({ asset, isOpen, onClose }) => {
+  if (!isOpen || !asset) return null;
+
+  const photoUrl = asset.photos && asset.photos.length > 0 
+    ? asset.photos[0].url 
+    : 'https://placeholder.com/600x400?text=No+Photo';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 backdrop-blur-sm transition-opacity">
+      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden animate-in fade-in zoom-in duration-200">
+        <div className="relative h-64 w-full">
+          <img src={photoUrl} alt={asset.name} className="object-cover w-full h-full" />
+          <button 
+            onClick={onClose}
+            className="absolute top-4 right-4 bg-black bg-opacity-50 hover:bg-opacity-80 text-white rounded-full p-2 transition-all"
+          >
+            ✕
+          </button>
+        </div>
+        
+        <div className="p-8">
+          <div className="flex justify-between items-start mb-6">
+            <div>
+              <h2 className="text-3xl font-bold text-gray-900 dark:text-white">{asset.name}</h2>
+              <p className="text-gray-500 mt-1">{asset.status}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-sm text-gray-500">Estimasi Nilai</p>
+              <p className="text-2xl font-bold text-green-600">
+                Rp {asset.estimated_value ? asset.estimated_value.toLocaleString('id-ID') : '0'}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-6">
+            <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl">
+              <h3 className="text-sm font-semibold text-gray-400 uppercase mb-2">Deskripsi</h3>
+              <p className="text-gray-700 dark:text-gray-300">{asset.description || '-'}</p>
+            </div>
+            <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl">
+              <h3 className="text-sm font-semibold text-gray-400 uppercase mb-2">Metadata Dinamis (JSON)</h3>
+              <pre className="text-xs text-gray-700 dark:text-gray-300 overflow-x-auto whitespace-pre-wrap">
+                {JSON.stringify(asset.metadata_json, null, 2)}
+              </pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+
+--- FILE: src\components\opd\OPDForm.tsx ---
+// src/components/opd/OPDForm.tsx
+"use client";
+
+import React from "react";
+import {
+    useAssetFormStore
+} from "@/stores/useAssetFormStore";
+import { useGeotaggingStore } from "@/stores/useGeotaggingStore";
+import { useUserStore } from "@/stores/useUserStore";
+
+import {
+    Building,
+    MapPin,
+    XCircle,
+    CheckCircle,
+    Sliders,
+    Trash2,
+    Image as ImageIcon,
+    AlertTriangle,
+    FileText
+} from "lucide-react";
+
+interface OPDFormProps {
+    districts: any[];
+    categories: any[];
+    selectedDistrictId: number | null;
+    handleDistrictChange: (districtId: number) => void;
+    handleCategoryChange: (categoryId: number) => void;
+    handleSubmitAsset: (e: React.FormEvent) => void;
+    isSubmitting: boolean;
+    formError: string | null;
+    formSuccess: string | null;
+}
+
+export default function OPDForm({
+    districts,
+    categories,
+    selectedDistrictId,
+    handleDistrictChange,
+    handleCategoryChange,
+    handleSubmitAsset,
+    isSubmitting,
+    formError,
+    formSuccess
+}: OPDFormProps) {
+
+    const currentUser = useUserStore(state => state.currentUser);
+    const form = useAssetFormStore();
+    const { drawnGeometry, isWithinBoundary } = useGeotaggingStore();
+
+    return (
+        <div className="flex flex-col gap-6 text-black font-sans">
+
+            {/* 1. HEADER PORTAL */}
+            <div>
+                <div className="flex items-center gap-2.5 mb-1 text-[#6366f1]">
+                    <Building size={20} strokeWidth={2.5} />
+                    <h2 className="text-lg font-extrabold text-slate-100 tracking-tight">Portal Resmi OPD</h2>
+                </div>
+                <p className="text-xs font-medium text-slate-400">
+                    Kelola geotagging aset milik <strong className="text-slate-200">{currentUser.opd_name}</strong>.
+                </p>
+            </div>
+
+            {/* 2. MAIN FORM BOX */}
+            <div className="bg-slate-900/40 border border-white/5 p-5 rounded-2xl shadow-xl flex flex-col gap-5">
+                <div className="flex items-center gap-2 border-b border-white/5 pb-3">
+                    <MapPin size={16} className="text-teal-400" />
+                    <h3 className="text-xs font-black uppercase tracking-widest text-slate-200">
+                        UC1: Registrasi & Geotagging Aset
+                    </h3>
+                </div>
+
+                <form onSubmit={handleSubmitAsset} className="flex flex-col gap-4 text-white">
+
+                    {/* Error Message */}
+                    {formError && (
+                        <div className="bg-red-500/10 border border-red-500/30 text-red-400 text-xs px-4 py-3 rounded-xl flex items-center gap-2 animate-in fade-in duration-200">
+                            <XCircle size={16} className="shrink-0" />
+                            <span className="font-semibold">{formError}</span>
+                        </div>
+                    )}
+
+                    {/* Success Message */}
+                    {formSuccess && (
+                        <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs px-4 py-3 rounded-xl flex items-center gap-2 animate-in fade-in duration-200">
+                            <CheckCircle size={16} className="shrink-0" />
+                            <span className="font-semibold">{formSuccess}</span>
+                        </div>
+                    )}
+
+                    {/* Nama Aset */}
+                    <div className="space-y-1.5">
+                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                            Nama Aset <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                            type="text"
+                            required
+                            disabled={isSubmitting}
+                            placeholder="Masukkan nama aset..."
+                            value={form.name}
+                            onChange={(e) => form.setName(e.target.value)}
+                            className="w-full bg-slate-950/60 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[#6366f1] focus:ring-2 focus:ring-[#6366f1]/20 transition-all font-semibold"
+                        />
+                    </div>
+
+                    {/* Deskripsi */}
+                    <div className="space-y-1.5">
+                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                            Deskripsi Aset
+                        </label>
+                        <textarea
+                            placeholder="Masukkan keterangan detail aset..."
+                            disabled={isSubmitting}
+                            value={form.description}
+                            onChange={(e) => form.setDescription(e.target.value)}
+                            className="w-full h-20 bg-slate-950/60 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[#6366f1] focus:ring-2 focus:ring-[#6366f1]/20 transition-all resize-none font-medium"
+                        />
+                    </div>
+
+                    {/* Estimasi Nilai & Status */}
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                                Nilai Estimasi (Rp)
+                            </label>
+                            <input
+                                type="number"
+                                disabled={isSubmitting}
+                                placeholder="Nilai aset..."
+                                value={form.estimatedValue}
+                                onChange={(e) => form.setEstimatedValue(e.target.value === "" ? "" : Number(e.target.value))}
+                                className="w-full bg-slate-950/60 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#6366f1]/20 transition-all font-semibold font-mono"
+                            />
+                        </div>
+                        <div className="space-y-1.5">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                                Status Aset
+                            </label>
+                            <select
+                                value={form.status}
+                                onChange={(e) => form.setStatus(e.target.value)}
+                                disabled={isSubmitting}
+                                className="w-full bg-slate-950/80 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#6366f1]/20 font-bold"
+                            >
+                                <option value="Aktif" className="bg-[#0f172a]">Aktif</option>
+                                <option value="Disewakan" className="bg-[#0f172a]">Disewakan</option>
+                                <option value="Non-aktif" className="bg-[#0f172a]">Non-aktif</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    {/* Distrik (Triggers Geofencing viewport) */}
+                    <div className="space-y-1.5">
+                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                            Distrik Kewilayahan <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                            required
+                            value={selectedDistrictId || ""}
+                            onChange={(e) => handleDistrictChange(Number(e.target.value))}
+                            disabled={isSubmitting}
+                            className="w-full bg-slate-950/80 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#6366f1]/20 font-bold text-teal-400"
+                        >
+                            <option value="" disabled className="bg-[#0f172a]">-- Pilih Distrik untuk Tagging --</option>
+                            {districts.map(d => (
+                                <option key={d.id} value={d.id} className="bg-[#0f172a] text-white">{d.name}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    {/* Kategori Aset (Mempengaruhi skema gambar Leaflet) */}
+                    <div className="space-y-1.5">
+                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                            Kategori Aset (Format Geometris) <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                            required
+                            value={form.categoryId || ""}
+                            onChange={(e) => handleCategoryChange(Number(e.target.value))}
+                            disabled={isSubmitting}
+                            className="w-full bg-slate-950/80 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#6366f1]/20 font-bold"
+                        >
+                            <option value="" disabled className="bg-[#0f172a]">-- Pilih Kategori --</option>
+                            {categories.map(c => (
+                                <option key={c.id} value={c.id} className="bg-[#0f172a]">{c.name} ({c.geometry_type})</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    {/* ATRIBUT DINAMIS: Berdasarkan skema JSON kategori yang dipilih */}
+                    {form.categoryId && (
+                        <div className="bg-white/5 border border-white/5 p-4 rounded-xl flex flex-col gap-3.5 animate-in slide-in-from-top-2 duration-300">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-teal-400 flex items-center gap-1.5 border-b border-white/5 pb-2">
+                                <Sliders size={12} /> Spesifikasi Detil Kategori
+                            </span>
+
+                            {(() => {
+                                const cat = categories.find(c => c.id === form.categoryId);
+                                if (!cat || !cat.metadata_schema) return null;
+
+                                const props = cat.metadata_schema.properties;
+                                const req = cat.metadata_schema.required || [];
+
+                                return Object.keys(props).map(key => {
+                                    const field = props[key];
+                                    const isReq = req.includes(key);
+
+                                    return (
+                                        <div key={key} className="space-y-1">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                                                {field.title || key} {isReq ? <span className="text-red-500">*</span> : ""}
+                                            </label>
+                                            <input
+                                                type={field.type === "number" ? "number" : "text"}
+                                                required={isReq}
+                                                disabled={isSubmitting}
+                                                value={form.metadata[key] || ""}
+                                                onChange={(e) => form.setMetadataField(key, field.type === "number" ? Number(e.target.value) : e.target.value)}
+                                                placeholder={`Input ${key}...`}
+                                                className="w-full bg-slate-950/60 border border-white/10 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#6366f1] focus:ring-1 focus:ring-[#6366f1]/20 font-semibold"
+                                            />
+                                        </div>
+                                    );
+                                });
+                            })()}
+                        </div>
+                    )}
+
+                    {/* Unggah Foto */}
+                    <div className="space-y-1.5">
+                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                            Tautan Foto (URL)
+                        </label>
+                        <div className="flex gap-2">
+                            <input
+                                type="text"
+                                disabled={isSubmitting}
+                                placeholder="https://images.unsplash.com/..."
+                                value={form.photoUrlInput}
+                                onChange={(e) => form.setPhotoUrlInput(e.target.value)}
+                                className="flex-1 bg-slate-950/60 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[#6366f1] transition-all font-semibold"
+                            />
+                            <button
+                                type="button"
+                                disabled={isSubmitting}
+                                onClick={form.addPhotoUrl}
+                                className="px-5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-sm transition-all"
+                            >
+                                Tambah
+                            </button>
+                        </div>
+
+                        {/* List Foto */}
+                        {form.photoUrls.length > 0 && (
+                            <div className="flex gap-2 flex-wrap mt-2">
+                                {form.photoUrls.map((url, i) => (
+                                    <div
+                                        key={i}
+                                        className="bg-white/5 border border-white/5 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2"
+                                    >
+                                        <span className="truncate max-w-[150px] text-slate-300">
+                                            {url}
+                                        </span>
+                                        <Trash2
+                                            size={14}
+                                            className="text-red-400 hover:text-red-500 cursor-pointer transition-colors"
+                                            onClick={() => form.removePhotoUrl(i)}
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* GEOFENCING VALIDATION BADGE */}
+                    {selectedDistrictId && (
+                        <div className={`p-4 rounded-xl border border-dashed transition-all duration-300 ${drawnGeometry
+                            ? (isWithinBoundary
+                                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
+                                : "bg-rose-500/10 border-rose-500/30 text-rose-400")
+                            : "bg-white/5 border-white/10 text-slate-400"
+                            }`}>
+                            <div className="flex justify-between items-center text-xs">
+                                <span className="font-bold uppercase tracking-wider">Geofence Status:</span>
+                                {!drawnGeometry ? (
+                                    <span className="italic">Gunakan Alat Gambar di Peta...</span>
+                                ) : isWithinBoundary ? (
+                                    <span className="font-black uppercase tracking-widest flex items-center gap-1">
+                                        <CheckCircle size={14} /> Ter-Geofence
+                                    </span>
+                                ) : (
+                                    <span className="font-black uppercase tracking-widest flex items-center gap-1">
+                                        <AlertTriangle size={14} className="animate-bounce" /> Di luar Batas!
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Tombol Simpan (Strictly locked jika Geofence tidak valid) */}
+                    <button
+                        type="submit"
+                        disabled={isSubmitting || (selectedDistrictId !== null && !isWithinBoundary)}
+                        className={`w-full py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 transition-all active:scale-95 disabled:active:scale-100 ${(isSubmitting || (selectedDistrictId !== null && !isWithinBoundary))
+                            ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed shadow-none'
+                            : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/20'
+                            }`}
+                    >
+                        {isSubmitting ? "Menyimpan data..." : "Simpan Aset Baru"}
+                    </button>
+                </form>
+            </div>
+        </div>
+    );
+}
+
+--- FILE: src\components\Table\ControlTowerTable.tsx ---
+import React, { useEffect, useState } from 'react';
+import { Asset, AssetService } from '../../services/asset.service';
+import { useSelectedEntityStore } from '../../store/selectedEntityStore';
+
+/**
+ * GRASP: Controller / UI Layer.
+ * Admin God-View for tracking assets across districts and OPDs.
+ */
+export const ControlTowerTable: React.FC = () => {
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [loading, setLoading] = useState(true);
+  const selectAsset = useSelectedEntityStore(state => state.selectAsset);
+
+  useEffect(() => {
+    const fetchAssets = async () => {
+      try {
+        const data = await AssetService.getAssets(); // Admin gets all
+        setAssets(data);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchAssets();
+  }, []);
+
+  return (
+    <div className="w-full bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden border border-gray-100 dark:border-gray-700">
+      <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
+        <h2 className="text-xl font-bold text-gray-800 dark:text-white">Control Tower - Semua Aset</h2>
+        <div className="flex gap-2">
+          {/* Filter inputs could go here */}
+          <input 
+            type="text" 
+            placeholder="Cari aset..." 
+            className="p-2 border rounded-md text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+          />
+        </div>
+      </div>
+      
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm text-left">
+          <thead className="text-xs text-gray-500 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+            <tr>
+              <th className="px-6 py-4 font-semibold">Nama Aset</th>
+              <th className="px-6 py-4 font-semibold">Status</th>
+              <th className="px-6 py-4 font-semibold">Nilai (Rp)</th>
+              <th className="px-6 py-4 font-semibold">Kategori ID</th>
+              <th className="px-6 py-4 text-right font-semibold">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={5} className="px-6 py-4 text-center">Loading data...</td></tr>
+            ) : assets.length === 0 ? (
+              <tr><td colSpan={5} className="px-6 py-4 text-center">Tidak ada data aset.</td></tr>
+            ) : (
+              assets.map(asset => (
+                <tr key={asset.id} className="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                  <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">{asset.name}</td>
+                  <td className="px-6 py-4">
+                    <span className={`px-2 py-1 rounded-full text-xs font-medium 
+                      ${asset.status === 'Aktif' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
+                      {asset.status}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4">{asset.estimated_value?.toLocaleString('id-ID') || '-'}</td>
+                  <td className="px-6 py-4 text-gray-500">{asset.category_id}</td>
+                  <td className="px-6 py-4 text-right">
+                    <button 
+                      onClick={() => selectAsset(asset)}
+                      className="text-indigo-600 hover:text-indigo-900 font-medium"
+                    >
+                      Detail
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+
+--- FILE: src\services\api.ts ---
+import axios from 'axios';
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+
+export const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Interceptor for attaching mock or real JWT token
+apiClient.interceptors.request.use((config) => {
+  // In a real application, you'd get the token from localStorage or cookies
+  // config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+// Interceptor for centralized error handling
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    // If backend returns a structured DomainException or IntegrityError
+    if (error.response && error.response.data && error.response.data.error) {
+      console.error("API Error:", error.response.data.error);
+      // Could also dispatch to a global toast/notification store here
+    }
+    return Promise.reject(error);
+  }
+);
+
+
+--- FILE: src\services\asset.service.ts ---
+import { apiClient } from './api';
+
+export interface AssetPhoto {
+  id: string;
+  url: string;
+  public_id: string;
+  type: string;
+  description?: string;
+}
+
+export interface Asset {
+  id: string;
+  opd_id: string;
+  category_id: string;
+  district_id: string;
+  name: string;
+  description?: string;
+  estimated_value?: number;
+  status: string;
+  metadata_json: Record<string, any>;
+  geom: any; // GeoJSON
+  created_at: string;
+  updated_at: string;
+  photos: AssetPhoto[];
+}
+
+export interface AssetCreatePayload {
+  name: string;
+  category_id: string;
+  district_id: string;
+  description?: string;
+  estimated_value?: number;
+  status?: string;
+  metadata_json: Record<string, any>;
+  geom: any; // GeoJSON Point or Polygon
+}
+
+export class AssetService {
+  /**
+   * Creates an asset, optionally with a photo upload.
+   * Uses multipart/form-data as per backend specifications.
+   */
+  static async createAsset(data: AssetCreatePayload, photo?: File): Promise<Asset> {
+    const formData = new FormData();
+    // Wrap JSON payload in a form field as expected by the backend
+    formData.append('asset_data', JSON.stringify(data));
+    
+    if (photo) {
+      formData.append('photo', photo);
+    }
+
+    const response = await apiClient.post<Asset>('/assets/', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  }
+
+  /**
+   * Retrieves assets for the current user.
+   */
+  static async getAssets(categoryId?: string, status?: string): Promise<Asset[]> {
+    const params = new URLSearchParams();
+    if (categoryId) params.append('category_id', categoryId);
+    if (status) params.append('status', status);
+
+    const response = await apiClient.get<Asset[]>(`/assets/?${params.toString()}`);
+    return response.data;
+  }
+}
+
+
+--- FILE: src\services\district.service.ts ---
+import { apiClient } from './api';
+
+export interface District {
+  id: string;
+  name: string;
+  boundary: any; // GeoJSON
+}
+
+export class DistrictService {
+  /**
+   * Retrieves all districts for mapping overlays.
+   */
+  static async getAllDistricts(): Promise<District[]> {
+    const response = await apiClient.get<District[]>('/districts/');
+    return response.data;
+  }
+}
+
+
+--- FILE: src\store\assetFormStore.ts ---
+import { create } from 'zustand';
+
+interface AssetFormState {
+  name: string;
+  categoryId: string;
+  districtId: string;
+  description: string;
+  estimatedValue: number | undefined;
+  status: string;
+  metadataJson: Record<string, any>;
+  photoFile: File | null;
+  
+  // Actions
+  updateField: (field: keyof Omit<AssetFormState, 'updateField' | 'resetForm'>, value: any) => void;
+  updateMetadata: (key: string, value: any) => void;
+  resetForm: () => void;
+}
+
+const initialState = {
+  name: '',
+  categoryId: '',
+  districtId: '',
+  description: '',
+  estimatedValue: undefined,
+  status: 'Aktif',
+  metadataJson: {},
+  photoFile: null,
+};
+
+/**
+ * GRASP: Low Coupling.
+ * Keeps form state out of React component local state, making it easily accessible
+ * when submitting to the AssetService from anywhere in the UI.
+ */
+export const useAssetFormStore = create<AssetFormState>((set) => ({
+  ...initialState,
+  
+  updateField: (field, value) => set({ [field]: value }),
+  
+  updateMetadata: (key, value) => set((state) => ({
+    metadataJson: {
+      ...state.metadataJson,
+      [key]: value
+    }
+  })),
+  
+  resetForm: () => set(initialState),
+}));
+
+
+--- FILE: src\store\mapVisibilityStore.ts ---
+import { create } from 'zustand';
+
+interface MapVisibilityState {
+  showDistricts: boolean;
+  showAssets: boolean;
+  activeAssetCategories: string[];
+  
+  // Actions
+  toggleDistricts: (show: boolean) => void;
+  toggleAssets: (show: boolean) => void;
+  toggleAssetCategory: (categoryId: string) => void;
+}
+
+/**
+ * GRASP: High Cohesion.
+ * This store only manages what layers are visible on the map.
+ * It does not care about what mode the map is in, or what is selected.
+ */
+export const useMapVisibilityStore = create<MapVisibilityState>((set) => ({
+  showDistricts: true,
+  showAssets: true,
+  activeAssetCategories: [],
+  
+  toggleDistricts: (show) => set({ showDistricts: show }),
+  toggleAssets: (show) => set({ showAssets: show }),
+  toggleAssetCategory: (categoryId) => set((state) => {
+    const isActive = state.activeAssetCategories.includes(categoryId);
+    return {
+      activeAssetCategories: isActive 
+        ? state.activeAssetCategories.filter(id => id !== categoryId)
+        : [...state.activeAssetCategories, categoryId]
+    };
+  }),
+}));
+
+
+--- FILE: src\store\selectedEntityStore.ts ---
+import { create } from 'zustand';
+import { Asset } from '../services/asset.service';
+import { District } from '../services/district.service';
+
+type EntityType = 'district' | 'asset' | null;
+
+interface SelectedEntityState {
+  type: EntityType;
+  district: District | null;
+  asset: Asset | null;
+  
+  // Actions
+  selectDistrict: (district: District) => void;
+  selectAsset: (asset: Asset) => void;
+  clearSelection: () => void;
+}
+
+/**
+ * GRASP: High Cohesion & Singleton-like behavior.
+ * Represents the singular entity that the user is currently focusing on (e.g. clicked on map).
+ */
+export const useSelectedEntityStore = create<SelectedEntityState>((set) => ({
+  type: null,
+  district: null,
+  asset: null,
+  
+  selectDistrict: (district) => set({ type: 'district', district, asset: null }),
+  selectAsset: (asset) => set({ type: 'asset', asset, district: null }),
+  clearSelection: () => set({ type: null, district: null, asset: null }),
+}));
+
+
+--- FILE: src\store\useGeotaggingStore.ts ---
+import { create } from 'zustand';
+import * as turf from '@turf/turf';
+
+interface GeotaggingState {
+  drawnGeometry: any | null; // GeoJSON
+  targetDistrictBoundary: any | null; // GeoJSON of the selected district
+  isValid: boolean | null; // null means not yet checked
+
+  // Actions
+  setDrawnGeometry: (geom: any) => void;
+  setTargetDistrict: (boundary: any) => void;
+  validateGeometry: () => void;
+  clearGeotagging: () => void;
+}
+
+/**
+ * GRASP: Information Expert for Frontend Spatial Validation.
+ * Handles Turf.js logic so MapCore and Forms don't have to contain complex GIS math.
+ */
+export const useGeotaggingStore = create<GeotaggingState>((set, get) => ({
+  drawnGeometry: null,
+  targetDistrictBoundary: null,
+  isValid: null,
+
+  setDrawnGeometry: (geom) => {
+    set({ drawnGeometry: geom });
+    get().validateGeometry(); // Auto-validate on draw
+  },
+
+  setTargetDistrict: (boundary) => {
+    set({ targetDistrictBoundary: boundary });
+    if (get().drawnGeometry) {
+      get().validateGeometry();
+    }
+  },
+
+  validateGeometry: () => {
+    const { drawnGeometry, targetDistrictBoundary } = get();
+    if (!drawnGeometry || !targetDistrictBoundary) {
+      set({ isValid: null });
+      return;
+    }
+
+    try {
+      // Use Turf to check if drawn geometry is fully within the district boundary.
+      // This is for UX only. The Database is the final authority.
+
+      let isWithin = false;
+
+      // Basic Turf check. Handles Points and Polygons.
+      if (drawnGeometry.type === 'Point') {
+        // turf.booleanPointInPolygon expects Point and Polygon/MultiPolygon
+        isWithin = turf.booleanPointInPolygon(drawnGeometry, targetDistrictBoundary);
+      } else if (drawnGeometry.type === 'Polygon') {
+        // For polygons, booleanWithin checks if the first feature is completely inside the second
+        isWithin = turf.booleanWithin(turf.feature(drawnGeometry), turf.feature(targetDistrictBoundary));
+      }
+
+      set({ isValid: isWithin });
+    } catch (error) {
+      console.error("Turf validation error:", error);
+      set({ isValid: false });
+    }
+  },
+
+  clearGeotagging: () => set({ drawnGeometry: null, targetDistrictBoundary: null, isValid: null }),
+}));
+
+
+--- FILE: src\store\useMapModeStore.ts ---
+import { create } from 'zustand';
+
+type MapMode = 'explorer' | 'geotagging';
+
+interface MapModeState {
+  mode: MapMode;
+
+  // Actions
+  setMode: (mode: MapMode) => void;
+}
+
+/**
+ * GRASP: Protected Variations.
+ * By moving mode to a dedicated store, MapCore can cleanly switch behaviors 
+ * without deep prop drilling or excessive internal state.
+ */
+export const useMapModeStore = create<MapModeState>((set) => ({
+  mode: 'explorer', // Default mode
+  setMode: (mode) => set({ mode }),
+}));
+
+
+--- FILE: src\stores\useAssetFormStore.ts ---
+import { create } from "zustand";
+
+interface AssetFormState {
+  name: string;
+  description: string;
+  estimatedValue: number | "";
+  categoryId: number | null;
+  status: string;
+  metadata: Record<string, any>;
+  photoUrlInput: string;
+  photoUrls: string[];
+  
+  setName: (name: string) => void;
+  setDescription: (desc: string) => void;
+  setEstimatedValue: (val: number | "") => void;
+  setCategoryId: (id: number | null) => void;
+  setStatus: (status: string) => void;
+  setMetadataField: (key: string, value: any) => void;
+  setPhotoUrlInput: (url: string) => void;
+  addPhotoUrl: () => void;
+  removePhotoUrl: (index: number) => void;
+  resetForm: () => void;
+}
+
+export const useAssetFormStore = create<AssetFormState>((set) => ({
+  name: "",
+  description: "",
+  estimatedValue: "",
+  categoryId: null,
+  status: "Aktif",
+  metadata: {},
+  photoUrlInput: "",
+  photoUrls: [],
+
+  setName: (name) => set({ name }),
+  setDescription: (description) => set({ description }),
+  setEstimatedValue: (estimatedValue) => set({ estimatedValue }),
+  setCategoryId: (categoryId) => set({ categoryId, metadata: {} }), // Reset metadata when category changes
+  setStatus: (status) => set({ status }),
+  setMetadataField: (key, value) => 
+    set((state) => ({
+      metadata: { ...state.metadata, [key]: value }
+    })),
+  setPhotoUrlInput: (photoUrlInput) => set({ photoUrlInput }),
+  addPhotoUrl: () => set((state) => {
+    if (!state.photoUrlInput.trim()) return state;
+    return {
+      photoUrls: [...state.photoUrls, state.photoUrlInput.trim()],
+      photoUrlInput: ""
+    };
+  }),
+  removePhotoUrl: (index) => set((state) => ({
+    photoUrls: state.photoUrls.filter((_, i) => i !== index)
+  })),
+  resetForm: () => set({
+    name: "",
+    description: "",
+    estimatedValue: "",
+    categoryId: null,
+    status: "Aktif",
+    metadata: {},
+    photoUrlInput: "",
+    photoUrls: []
+  })
+}));
+
+
+--- FILE: src\stores\useGeotaggingStore.ts ---
+// src/app/store/useGeotaggingStore.ts
+import { create } from "zustand";
+
+// ============================================================================
+// PURE MATHEMATICS: ALGORITMA RAY-CASTING UNTUK VALIDASI SPASIAL (GEOFENCING)
+// ============================================================================
+
+/**
+ * Memeriksa apakah satu pasang koordinat [lng, lat] berada di dalam ring poligon tunggal.
+ */
+function isPointInRing(lng: number, lat: number, ring: number[][]): boolean {
+  let inside = false;
+  const n = ring.length;
+  if (n < 3) return false;
+
+  let j = n - 1;
+  for (let i = 0; i < n; i++) {
+    const xi = ring[i][0];
+    const yi = ring[i][1];
+    const xj = ring[j][0];
+    const yj = ring[j][1];
+
+    if ((yi > lat) !== (yj > lat)) {
+      const intersect = ((xj - xi) * (lat - yi)) / (yj - yi + 1e-12) + xi;
+      if (lng < intersect) {
+        inside = !inside;
+      }
+    }
+    j = i;
+  }
+  return inside;
+}
+
+/**
+ * Memeriksa apakah titik berada di dalam poligon standar (menangani lubang/holes jika ada).
+ */
+function isPointInPolygon(lng: number, lat: number, polygon: any): boolean {
+  const rings = polygon.coordinates;
+  if (!rings || rings.length === 0) return false;
+
+  // Wajib masuk dalam batas luar poligon (ring ke-0)
+  if (!isPointInRing(lng, lat, rings[0])) return false;
+
+  // Wajib TIDAK berada di dalam lubang poligon (jika ada ring ke-1, dst)
+  for (let i = 1; i < rings.length; i++) {
+    if (isPointInRing(lng, lat, rings[i])) return false;
+  }
+  return true;
+}
+
+/**
+ * Memeriksa apakah titik berada di dalam struktur MultiPolygon (Kumpulan pulau/wilayah terpisah).
+ */
+function isPointInMultiPolygon(lng: number, lat: number, multipolygon: any): boolean {
+  const polygons = multipolygon.coordinates;
+  for (const polyCoords of polygons) {
+    if (isPointInPolygon(lng, lat, { coordinates: polyCoords })) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Gateway validasi titik masuk ke batas administrasi.
+ */
+function isPointInside(lng: number, lat: number, boundary: any): boolean {
+  if (!boundary) return false;
+  if (boundary.type === "Polygon") {
+    return isPointInPolygon(lng, lat, boundary);
+  } else if (boundary.type === "MultiPolygon") {
+    return isPointInMultiPolygon(lng, lat, boundary);
+  }
+  return false;
+}
+
+/**
+ * Fungsi Utama Validator Geofencing Lokal.
+ * Mendukung data titik (Point) maupun area (Polygon) hasil digitasi user.
+ */
+export function validateGeofenceLocal(geom: any, boundary: any): boolean {
+  if (!geom || !boundary) return false;
+
+  // Skenario A: Jika aset bertipe Point (Titik Tunggal)
+  if (geom.type === "Point") {
+    const coords = geom.coordinates;
+    if (!coords || coords.length < 2) return false;
+    return isPointInside(coords[0], coords[1], boundary);
+  }
+
+  // Skenario B: Jika aset bertipe Polygon (Gambar Area/Batas Tanah)
+  else if (geom.type === "Polygon") {
+    const rings = geom.coordinates;
+    if (!rings || !rings[0] || rings[0].length === 0) return false;
+
+    // Syarat Mutlak Geofencing Spasial Ketat:
+    // Seluruh sudut/vertex dari poligon buatan user wajib berada di dalam batas distrik.
+    for (const coord of rings[0]) {
+      if (!isPointInside(coord[0], coord[1], boundary)) {
+        return false; // Ada satu sudut saja yang keluar ➔ TOLAK!
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+// ============================================================================
+// ZUSTAND STORE DEFINITION (Information Expert)
+// ============================================================================
+
+interface GeotaggingStore {
+  drawnGeometry: any | null; // GeoJSON koordinat buatan user
+  isWithinBoundary: boolean | null; // null = belum divalidasi, true/false = status geofence
+
+  // Actions
+  setDrawnGeometry: (geom: any, districtBoundary: any) => void;
+  clear: () => void;
+}
+
+export const useGeotaggingStore = create<GeotaggingStore>((set) => ({
+  drawnGeometry: null,
+  isWithinBoundary: null,
+
+  setDrawnGeometry: (geom, districtBoundary) => {
+    if (!geom) {
+      set({ drawnGeometry: null, isWithinBoundary: null });
+      return;
+    }
+
+    // Jalankan kalkulasi Ray-Casting untuk menentukan validitas lokasi
+    const isWithin = validateGeofenceLocal(geom, districtBoundary);
+
+    set({
+      drawnGeometry: geom,
+      isWithinBoundary: isWithin
+    });
+  },
+
+  clear: () => set({ drawnGeometry: null, isWithinBoundary: null }),
+}));
+
+--- FILE: src\stores\useMapModeStore.ts ---
+// src/app/store/useMapModeStore.ts
+import { create } from "zustand";
+
+export type MapMode = "explorer" | "geotagging";
+
+interface MapModeState {
+  // ==========================================
+  // 1. STATE DEFINITIONS
+  // ==========================================
+  mode: MapMode;
+  selectedDistrictId: number | null;
+  mapInstance: any | null; // Instance map Leaflet asli untuk kontrol flyTo langsung
+
+  // ==========================================
+  // 2. ACTIONS / MUTATORS (GRASP: Controller)
+  // ==========================================
+  setMode: (mode: MapMode) => void;
+  setSelectedDistrictId: (id: number | null) => void;
+  setMapInstance: (map: any) => void;
+
+  /**
+   * Action khusus untuk memaksa Leaflet terbang (flyTo/fitBounds) 
+   * secara asinkron ke wilayah distrik yang dipilih pengguna.
+   */
+  flyToDistrict: (boundaryGeoJSON: any) => void;
+}
+
+export const useMapModeStore = create<MapModeState>((set, get) => ({
+  mode: "explorer", // Default mode: Penjelajah Peta Publik
+  selectedDistrictId: null,
+  mapInstance: null,
+
+  setMode: (mode) => set({ mode }),
+
+  setSelectedDistrictId: (id) => set({ selectedDistrictId: id }),
+
+  setMapInstance: (map) => set({ mapInstance: map }),
+
+  flyToDistrict: (boundaryGeoJSON) => {
+    const map = get().mapInstance;
+
+    // Validasi: pastikan peta siap dan kode dieksekusi murni di sisi Browser (Client)
+    if (map && boundaryGeoJSON && typeof window !== "undefined") {
+      // Dinamis import Leaflet untuk menghindari error "window is not defined" pada server Next.js
+      const L = require("leaflet");
+      try {
+        // Buat layer GeoJSON virtual untuk mengalkulasi bounding box wilayah distrik secara instan
+        const layer = L.geoJSON(boundaryGeoJSON);
+        const bounds = layer.getBounds();
+
+        // Terbangkan kamera peta ke koordinat bounds distrik dengan padding transisi yang halus
+        map.fitBounds(bounds, {
+          padding: [50, 50],
+          animate: true,
+          duration: 1.5
+        });
+      } catch (err) {
+        console.error("Gagal menerbangkan viewport peta ke batas distrik:", err);
+      }
+    }
+  },
+}));
+
+--- FILE: src\stores\useUserStore.ts ---
+import { create } from "zustand";
+
+export interface SimulatedUser {
+  id: number;
+  username: string;
+  email: string;
+  role: "OPD" | "BPKAD";
+  opd_id: number | null;
+  opd_name: string;
+}
+
+interface UserStore {
+  currentUser: SimulatedUser;
+  simulatedUsers: SimulatedUser[];
+  setCurrentUser: (userId: number) => void;
+}
+
+const mockUsers: SimulatedUser[] = [
+  {
+    id: 1,
+    username: "user_disdik",
+    email: "disdik@jakarta.go.id",
+    role: "OPD",
+    opd_id: 1,
+    opd_name: "Dinas Pendidikan",
+  },
+  {
+    id: 2,
+    username: "user_dinkes",
+    email: "dinkes@jakarta.go.id",
+    role: "OPD",
+    opd_id: 2,
+    opd_name: "Dinas Kesehatan",
+  },
+  {
+    id: 3,
+    username: "user_dishub",
+    email: "dishub@jakarta.go.id",
+    role: "OPD",
+    opd_id: 3,
+    opd_name: "Dinas Perhubungan",
+  },
+  {
+    id: 4,
+    username: "admin_bpkad",
+    email: "bpkad@jakarta.go.id",
+    role: "BPKAD",
+    opd_id: null,
+    opd_name: "BPKAD Admin",
+  },
+];
+
+export const useUserStore = create<UserStore>((set) => ({
+  currentUser: mockUsers[0], // Default: Dinas Pendidikan
+  simulatedUsers: mockUsers,
+  setCurrentUser: (userId) => {
+    const user = mockUsers.find((u) => u.id === userId);
+    if (user) {
+      set({ currentUser: user });
+    }
+  },
+}));
+
